@@ -574,7 +574,7 @@ function QuestionField({
       : Number.isFinite(parsedPercentageSliderValue)
         ? String(parsedPercentageSliderValue)
         : String(questionScaleMin ?? 0);
-  const currentLikertValue = Number(questionValue || 0);
+  const currentLikertValue = questionValue === "" ? null : Number(questionValue);
   const isValuesQuestion = module === "values";
   const choiceOptions = getOrderedChoiceOptions(question);
   const booleanOptions = isValuesQuestion
@@ -633,7 +633,8 @@ function QuestionField({
               length: (questionScaleMax ?? 5) - (questionScaleMin ?? 1) + 1,
             }).map((_, index) => {
               const value = (questionScaleMin ?? 1) + index;
-              const active = currentLikertValue >= value;
+              const active =
+                currentLikertValue !== null && currentLikertValue >= value;
               const levelLabel = getLikertLevelLabel(question, value);
 
               return (
