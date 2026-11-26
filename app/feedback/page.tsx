@@ -512,17 +512,32 @@ function FeedbackLinkTokenErrorScreen({
   isSelfMode: boolean;
 }) {
   const copy = getFeedbackLinkTokenErrorDisplayCopy(error);
+  const isCompleted = error.code === "LINK_USED";
 
   return (
     <FeedbackPageShell>
       <div className="relative z-10 mx-auto max-w-6xl space-y-4 px-2 pb-28 pt-5 sm:px-4">
         <FeedbackPageHeader partner={partner} isSelfMode={isSelfMode} />
-        <div className="rounded-2xl border border-[#F3B4AF] bg-[#FFF4F3] px-6 py-5 shadow-sm">
-          <p className="text-[18px] font-semibold text-[#D44C42]">
+        <div
+          className={`rounded-2xl border px-6 py-5 shadow-sm ${
+            isCompleted
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-[#F3B4AF] bg-[#FFF4F3]"
+          }`}
+        >
+          <p
+            className={`text-[18px] font-semibold ${
+              isCompleted ? "text-emerald-700" : "text-[#D44C42]"
+            }`}
+          >
             {copy.title}
           </p>
           {copy.description ? (
-            <p className="mt-2 text-[15px] text-[#8A4A45]">
+            <p
+              className={`mt-2 text-[15px] ${
+                isCompleted ? "text-emerald-700" : "text-[#8A4A45]"
+              }`}
+            >
               {copy.description}
             </p>
           ) : null}
