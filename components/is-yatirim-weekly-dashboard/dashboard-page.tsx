@@ -29,7 +29,11 @@ import {
 import { DistributionCard } from "@/components/analytics-dashboard/distribution-card";
 import LottieSpinner from "@/components/global/loader/lottie-spinner";
 import IsYatirimDashboardViewToggle from "@/components/is-yatirim-dashboard-view-toggle";
-import { sortIsYatirimUnvanOptions } from "@/lib/isYatirimLeadershipDashboard";
+import {
+  MOOD_ORDER,
+  MOOD_TOKENS,
+  sortIsYatirimUnvanOptions,
+} from "@/lib/isYatirimLeadershipDashboard";
 import {
   AnalyticsCard,
   AnalyticsDashboardBody,
@@ -1577,7 +1581,7 @@ function FeedForwardQuestionsSection({
   return (
     <>
       <AnalyticsSectionHeading>İLERİ BİLDİRİM DAĞILIMI</AnalyticsSectionHeading>
-      <section className="grid gap-4 xl:grid-cols-2">
+      <section className="grid gap-4">
         {questions.map((question) => (
           <DistributionCard
             key={question.questionId}
@@ -1587,10 +1591,11 @@ function FeedForwardQuestionsSection({
             positiveLabel="KATILIYORUM + TAMAMEN KATILIYORUM"
             positiveRate={question.respondentCount ? question.positiveRate : null}
             noFeedback={question.noFeedback}
-            rows={Object.values(question.distribution).map((item) => ({
-              ...item,
-              id: String(item.score),
-              color: item.score >= 3 ? "#00A878" : "#0057FF",
+            rows={["1", "2", "3", "4"].map((score, index) => ({
+              ...question.distribution[score],
+              id: score,
+              color: MOOD_TOKENS[MOOD_ORDER[index]].color,
+              emoji: MOOD_TOKENS[MOOD_ORDER[index]].emoji,
             }))}
           />
         ))}
@@ -2467,6 +2472,13 @@ export default function IsYatirimWeeklyDashboard({
                           periodLabel={week.label}
                           questions={week.recognitionQuestions || []}
                         />
+                      ) : week.recognitionQuestions?.length ? (
+                        <>
+                          <AnalyticsSectionHeading>{week.label}</AnalyticsSectionHeading>
+                          <RecognitionQuestionsSection
+                            questions={week.recognitionQuestions}
+                          />
+                        </>
                       ) : week.freeTextQuestions?.length ? (
                         <>
                           <AnalyticsSectionHeading>{week.label}</AnalyticsSectionHeading>

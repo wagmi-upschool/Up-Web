@@ -1,6 +1,20 @@
 export const IS_YATIRIM_WEEKLY_CLIENT = "is-yatirim";
 export const IS_YATIRIM_WEEKLY_COMPETENCY_ID =
   "6fbe460b-6143-4ca9-8bb0-634a12618332";
+export const IS_YATIRIM_FEED_FORWARD_FIRST_QUESTION_ID =
+  "37f4b3fd-e61c-4003-bc63-9cb8a3a557c4";
+const feedForwardQuestionIds = new Set([
+  IS_YATIRIM_FEED_FORWARD_FIRST_QUESTION_ID,
+  "4da4ca40-c80e-43ae-b747-455b0b02fc9a",
+  "45d016b2-a14a-4c8a-b166-b636d802f037",
+]);
+
+function isFeedForwardQuestionSet(questions: WeeklyRecognitionQuestion[]) {
+  return (
+    questions.length > 0 &&
+    questions.every((question) => feedForwardQuestionIds.has(question.questionId))
+  );
+}
 export const DEFAULT_IS_YATIRIM_WEEKLY_SEGMENT = "all";
 export const DEFAULT_IS_YATIRIM_WEEK_MODE = "last_week";
 export const IS_YATIRIM_WEEKLY_PICKER_MIN_DATE = "2026-05-20";
@@ -1047,6 +1061,9 @@ function normalizeParticipationSeries(
       ),
     ),
   );
+  const recognitionQuestions = normalizeRecognitionQuestions(
+    input.recognitionQuestions,
+  );
 
   return {
     id: asString(input.id || input.key, `week-${index + 1}`),
@@ -1056,10 +1073,11 @@ function normalizeParticipationSeries(
     ),
     ...(weekStartDate ? { weekStartDate } : {}),
     days,
-    recognitionQuestions: normalizeRecognitionQuestions(
-      input.recognitionQuestions,
-    ),
-    ...(input.questionSet === "feed_forward" ? { questionSet: "feed_forward" } : {}),
+    recognitionQuestions,
+    ...(input.questionSet === "feed_forward" ||
+    isFeedForwardQuestionSet(recognitionQuestions)
+      ? { questionSet: "feed_forward" as const }
+      : {}),
     ...(Array.isArray(input.freeTextQuestions)
       ? { freeTextQuestions: normalizeFreeTextQuestions(input.freeTextQuestions) }
       : {}),
@@ -1231,7 +1249,8 @@ function normalizeRecognitionQuestion(
       fallbackPositiveRate,
     ),
     distribution,
-    ...(Object.keys(noFeedback).length
+    ...(questionId === IS_YATIRIM_FEED_FORWARD_FIRST_QUESTION_ID &&
+    Object.keys(noFeedback).length
       ? {
           noFeedback: {
             respondentCount: asNumber(noFeedback.respondentCount),
@@ -1382,6 +1401,13 @@ export function normalizeWeeklyDashboardResponse(
   )
     ? (rawQuestionModel as IsYatirimWeeklyQuestionModel)
     : undefined;
+  const segment = normalizeWeeklyDashboardSegmentData(selectedSegmentInput);
+  const unvan = input.selectedUnvan
+    ? normalizeWeeklyDashboardSegmentData(input.selectedUnvan)
+    : null;
+  const inferFeedForward =
+    questionModel !== "mixed" &&
+    isFeedForwardQuestionSet((unvan || segment).recognitionQuestions);
 
   return {
     meta: {
@@ -1408,12 +1434,12 @@ export function normalizeWeeklyDashboardResponse(
       selectedUnvanId: asString(meta.selectedUnvanId) || null,
       generatedAt: asString(meta.generatedAt),
       ...(questionModel ? { questionModel } : {}),
-      ...(meta.questionSet === "feed_forward" ? { questionSet: "feed_forward" } : {}),
+      ...(meta.questionSet === "feed_forward" || inferFeedForward
+        ? { questionSet: "feed_forward" as const }
+        : {}),
     },
-    selectedSegment: normalizeWeeklyDashboardSegmentData(selectedSegmentInput),
-    selectedUnvan: input.selectedUnvan
-      ? normalizeWeeklyDashboardSegmentData(input.selectedUnvan)
-      : null,
+    selectedSegment: segment,
+    selectedUnvan: unvan,
   };
 }
 

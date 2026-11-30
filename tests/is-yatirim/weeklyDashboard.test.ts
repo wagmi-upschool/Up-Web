@@ -1049,3 +1049,60 @@ test("preserves feed-forward question sets and the separate unscored answer", ()
     selected.selectedSegment.recognitionQuestions[0]?.noFeedback,
   );
 });
+
+test("infers feed-forward cards from question IDs and preserves API-only noFeedback", () => {
+  const ids = [
+    "37f4b3fd-e61c-4003-bc63-9cb8a3a557c4",
+    "4da4ca40-c80e-43ae-b747-455b0b02fc9a",
+    "45d016b2-a14a-4c8a-b166-b636d802f037",
+  ];
+  for (const noFeedback of [
+    undefined,
+    { respondentCount: 31, percentage: 22.3 },
+    { respondentCount: 0, percentage: 0 },
+  ]) {
+    const recognitionQuestions = ids.map((questionId) => ({
+      questionId,
+      respondentCount: 108,
+      averageScore: 3.26,
+      positiveRate: 92.6,
+      distribution: {
+        3: { score: 3, label: "Katılıyorum", respondentCount: 64, percentage: 59.3 },
+        4: { score: 4, label: "Tamamen katılıyorum", respondentCount: 36, percentage: 33.3 },
+      },
+      noFeedback,
+    }));
+    const normalized = normalizeWeeklyDashboardResponse({
+      meta: { questionModel: "likert" },
+      selectedSegment: {
+        kpis: { participant: { value: 139 } },
+        recognitionQuestions,
+        weeklySeries: [{ recognitionQuestions }],
+      },
+      selectedUnvan: { recognitionQuestions },
+    });
+    assert.equal(normalized.meta.questionSet, "feed_forward");
+    assert.equal(normalized.selectedSegment.weeklySeries[0].questionSet, "feed_forward");
+    assert.deepEqual(normalized.selectedSegment.recognitionQuestions[0].noFeedback, noFeedback);
+    assert.equal(normalized.selectedSegment.recognitionQuestions[1].noFeedback, undefined);
+    assert.equal(normalized.selectedSegment.recognitionQuestions[2].noFeedback, undefined);
+    assert.equal(normalized.selectedSegment.recognitionQuestions[0].averageScore, 3.26);
+    assert.equal(normalized.selectedUnvan?.recognitionQuestions[0].positiveRate, 92.6);
+  }
+});
+
+test("mixed periods infer individual feed-forward weeks without relabeling historical weeks", () => {
+  const response = normalizeWeeklyDashboardResponse({
+    meta: { questionModel: "mixed" },
+    selectedSegment: {
+      weeklySeries: [
+        { recognitionQuestions: [{ questionId: "historical-recognition" }] },
+        { freeTextQuestions: [{ questionId: "historical-text" }] },
+        { recognitionQuestions: [{ questionId: "37f4b3fd-e61c-4003-bc63-9cb8a3a557c4" }] },
+      ],
+    },
+  });
+  assert.equal(response.meta.questionSet, undefined);
+  assert.deepEqual(response.selectedSegment.weeklySeries.map((week) => week.questionSet),
+    [undefined, undefined, "feed_forward"]);
+});
