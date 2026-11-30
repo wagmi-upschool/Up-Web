@@ -45,6 +45,7 @@ import {
   AnalyticsSubheading,
 } from "@/components/analytics-dashboard/dashboard-shell";
 import {
+  IS_YATIRIM_FEED_FORWARD_FIRST_QUESTION_ID,
   IS_YATIRIM_WEEKLY_PICKER_MIN_DATE,
   IS_YATIRIM_WEEKLY_EXCLUDED_WEEK_START_DATES,
   WEEKLY_PARTICIPATION_DAYS,
@@ -1160,6 +1161,10 @@ function ParticipantKpiGrid({
   response: WeeklyDashboardResponse;
 }) {
   const participant = response.selectedSegment.kpis.participant;
+  const noFeedback = response.selectedSegment.recognitionQuestions.find(
+    (question) =>
+      question.questionId === IS_YATIRIM_FEED_FORWARD_FIRST_QUESTION_ID,
+  )?.noFeedback;
 
   return (
     <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1173,6 +1178,18 @@ function ParticipantKpiGrid({
         }}
         positiveDeltaTone="positive"
       />
+      {noFeedback ? (
+        <KpiCard
+          color="#171717"
+          icon={<Users className="h-6 w-6" />}
+          kind="count"
+          metric={{
+            label: "İleri bildirim almadım",
+            value: noFeedback.respondentCount,
+            subtitle: formatWeeklyPercent(noFeedback.percentage),
+          }}
+        />
+      ) : null}
     </section>
   );
 }
@@ -1574,9 +1591,11 @@ function RecognitionQuestionsSection({
 function FeedForwardQuestionsSection({
   questions,
   periodLabel,
+  showNoFeedback = true,
 }: {
   questions: WeeklyRecognitionQuestion[];
   periodLabel: string;
+  showNoFeedback?: boolean;
 }) {
   return (
     <>
@@ -1590,7 +1609,7 @@ function FeedForwardQuestionsSection({
             averageScore={question.respondentCount ? question.averageScore : null}
             positiveLabel="KATILIYORUM + TAMAMEN KATILIYORUM"
             positiveRate={question.respondentCount ? question.positiveRate : null}
-            noFeedback={question.noFeedback}
+            noFeedback={showNoFeedback ? question.noFeedback : undefined}
             rows={["1", "2", "3", "4"].map((score, index) => ({
               ...question.distribution[score],
               id: score,
@@ -2460,6 +2479,7 @@ export default function IsYatirimWeeklyDashboard({
                   <FeedForwardQuestionsSection
                     periodLabel={periodLabel}
                     questions={displayResponse.selectedSegment.recognitionQuestions}
+                    showNoFeedback={false}
                   />
                 ) : questionModel === "mixed" &&
                   displayResponse.selectedSegment.weeklySeries.some(
