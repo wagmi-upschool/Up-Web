@@ -130,6 +130,8 @@ export type WeeklyParticipationSeries = {
   weekStartDate?: string;
   days: WeeklyParticipationDay[];
   recognitionQuestions?: WeeklyRecognitionQuestion[];
+  questionSet?: "feed_forward";
+  freeTextQuestions?: WeeklyFreeTextQuestion[];
 };
 
 export type WeeklyParticipation = {
@@ -162,6 +164,7 @@ export type WeeklyRecognitionQuestion = {
   averageScore: number;
   positiveRate: number;
   distribution: Record<string, WeeklyRecognitionDistributionItem>;
+  noFeedback?: { respondentCount: number; percentage: number };
 };
 
 export type WeeklyFreeTextResponse = {
@@ -267,6 +270,7 @@ export type WeeklyDashboardResponse = {
     selectedUnvanId?: string | null;
     generatedAt: string;
     questionModel?: IsYatirimWeeklyQuestionModel;
+    questionSet?: "feed_forward";
   };
   selectedSegment: WeeklyDashboardSegmentData;
   selectedUnvan?: WeeklyDashboardSegmentData | null;
@@ -1055,6 +1059,10 @@ function normalizeParticipationSeries(
     recognitionQuestions: normalizeRecognitionQuestions(
       input.recognitionQuestions,
     ),
+    ...(input.questionSet === "feed_forward" ? { questionSet: "feed_forward" } : {}),
+    ...(Array.isArray(input.freeTextQuestions)
+      ? { freeTextQuestions: normalizeFreeTextQuestions(input.freeTextQuestions) }
+      : {}),
   };
 }
 
@@ -1200,6 +1208,7 @@ function normalizeRecognitionQuestion(
   const input = asObject(value);
   const questionId = asString(input.questionId || input.question_id);
   const distribution = normalizeRecognitionDistribution(input.distribution);
+  const noFeedback = asObject(input.noFeedback);
   const fallbackPositiveRate =
     (distribution["3"]?.percentage || 0) + (distribution["4"]?.percentage || 0);
 
@@ -1222,6 +1231,14 @@ function normalizeRecognitionQuestion(
       fallbackPositiveRate,
     ),
     distribution,
+    ...(Object.keys(noFeedback).length
+      ? {
+          noFeedback: {
+            respondentCount: asNumber(noFeedback.respondentCount),
+            percentage: asNumber(noFeedback.percentage),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1391,6 +1408,7 @@ export function normalizeWeeklyDashboardResponse(
       selectedUnvanId: asString(meta.selectedUnvanId) || null,
       generatedAt: asString(meta.generatedAt),
       ...(questionModel ? { questionModel } : {}),
+      ...(meta.questionSet === "feed_forward" ? { questionSet: "feed_forward" } : {}),
     },
     selectedSegment: normalizeWeeklyDashboardSegmentData(selectedSegmentInput),
     selectedUnvan: input.selectedUnvan

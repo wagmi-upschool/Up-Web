@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useEffect } from "react";
+import { Fragment, useMemo, useRef, useState, useEffect } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { DistributionCard } from "@/components/analytics-dashboard/distribution-card";
 import LottieSpinner from "@/components/global/loader/lottie-spinner";
 import IsYatirimDashboardViewToggle from "@/components/is-yatirim-dashboard-view-toggle";
 import { sortIsYatirimUnvanOptions } from "@/lib/isYatirimLeadershipDashboard";
@@ -1566,6 +1567,38 @@ function RecognitionQuestionsSection({
   );
 }
 
+function FeedForwardQuestionsSection({
+  questions,
+  periodLabel,
+}: {
+  questions: WeeklyRecognitionQuestion[];
+  periodLabel: string;
+}) {
+  return (
+    <>
+      <AnalyticsSectionHeading>İLERİ BİLDİRİM DAĞILIMI</AnalyticsSectionHeading>
+      <section className="grid gap-4 xl:grid-cols-2">
+        {questions.map((question) => (
+          <DistributionCard
+            key={question.questionId}
+            title={question.questionText}
+            periodLabel={periodLabel.toLocaleUpperCase("tr-TR")}
+            averageScore={question.respondentCount ? question.averageScore : null}
+            positiveLabel="KATILIYORUM + TAMAMEN KATILIYORUM"
+            positiveRate={question.respondentCount ? question.positiveRate : null}
+            noFeedback={question.noFeedback}
+            rows={Object.values(question.distribution).map((item) => ({
+              ...item,
+              id: String(item.score),
+              color: item.score >= 3 ? "#00A878" : "#0057FF",
+            }))}
+          />
+        ))}
+      </section>
+    </>
+  );
+}
+
 function FreeTextLimitControl({
   limit,
   onLimitChange,
@@ -2418,11 +2451,41 @@ export default function IsYatirimWeeklyDashboard({
               <>
                 <ParticipantKpiGrid response={displayResponse} />
 
-                {questionModel === "likert" ? (
+                {displayResponse.meta.questionSet === "feed_forward" ? (
+                  <FeedForwardQuestionsSection
+                    periodLabel={periodLabel}
+                    questions={displayResponse.selectedSegment.recognitionQuestions}
+                  />
+                ) : questionModel === "mixed" &&
+                  displayResponse.selectedSegment.weeklySeries.some(
+                    (week) => week.questionSet === "feed_forward",
+                  ) ? (
+                  displayResponse.selectedSegment.weeklySeries.map((week) => (
+                    <Fragment key={week.weekStartDate || week.id}>
+                      {week.questionSet === "feed_forward" ? (
+                        <FeedForwardQuestionsSection
+                          periodLabel={week.label}
+                          questions={week.recognitionQuestions || []}
+                        />
+                      ) : week.freeTextQuestions?.length ? (
+                        <>
+                          <AnalyticsSectionHeading>{week.label}</AnalyticsSectionHeading>
+                          <FreeTextQuestionsSection
+                            errorMessage={null}
+                            isFetchingNextWordPage={false}
+                            isWordPaginationEnabled={false}
+                            limit={displayedFreeTextLimit}
+                            onLoadMore={onLoadMoreWords}
+                            onLimitChange={setFreeTextLimit}
+                            questions={week.freeTextQuestions}
+                          />
+                        </>
+                      ) : null}
+                    </Fragment>
+                  ))
+                ) : questionModel === "likert" ? (
                   <RecognitionQuestionsSection
-                    questions={
-                      displayResponse.selectedSegment.recognitionQuestions
-                    }
+                    questions={displayResponse.selectedSegment.recognitionQuestions}
                   />
                 ) : questionModel === "free_text" ? (
                   <FreeTextQuestionsSection
@@ -2432,9 +2495,7 @@ export default function IsYatirimWeeklyDashboard({
                     limit={displayedFreeTextLimit}
                     onLoadMore={onLoadMoreWords}
                     onLimitChange={setFreeTextLimit}
-                    questions={
-                      displayResponse.selectedSegment.freeTextQuestions
-                    }
+                    questions={displayResponse.selectedSegment.freeTextQuestions}
                   />
                 ) : (
                   <AnalyticsEmptyState

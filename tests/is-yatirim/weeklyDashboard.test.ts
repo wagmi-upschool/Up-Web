@@ -988,3 +988,64 @@ test("normalizeWeeklyDashboardResponse maps backend weekly dashboard fields", ()
   assert.equal(response.selectedSegment.table.rows[0]?.balance, 15.2);
   assert.equal(response.selectedSegment.table.rows[0]?.trend, "+15.2pp · açık");
 });
+
+test("preserves feed-forward question sets and the separate unscored answer", () => {
+  const questionId = "37f4b3fd-e61c-4003-bc63-9cb8a3a557c4";
+  const recognitionQuestions = [
+    {
+      id: questionId,
+      questionId,
+      questionText: "İleri bildirim sorusu",
+      respondentCount: 113,
+      averageScore: 3.28,
+      positiveRate: 92.9,
+      noFeedback: { respondentCount: 32, percentage: 22.1 },
+      distribution: {
+        4: { score: 4, label: "Tamamen katılıyorum", respondentCount: 40, percentage: 35.4 },
+      },
+    },
+    { id: "question-2", respondentCount: 145 },
+    { id: "question-3", respondentCount: 145 },
+  ];
+  const currentWeek = {
+    weekStart: "2026-11-23",
+    label: "H27",
+    questionSet: "feed_forward",
+    recognitionQuestions,
+  };
+  const historicalWeek = {
+    weekStart: "2026-11-16",
+    label: "H26",
+    freeTextQuestions: [
+      { questionId: "historical", responses: [{ text: "Eski cevap", count: 1 }] },
+    ],
+  };
+
+  const mixed = normalizeWeeklyDashboardResponse({
+    meta: { questionModel: "mixed" },
+    selectedSegment: { weeklySeries: [historicalWeek, currentWeek] },
+  });
+  const [past, current] = mixed.selectedSegment.weeklySeries;
+  assert.equal(mixed.meta.questionModel, "mixed");
+  assert.equal(past?.freeTextQuestions?.[0]?.responses[0]?.text, "Eski cevap");
+  assert.equal(current?.weekStartDate, "2026-11-23");
+  assert.equal(current?.questionSet, "feed_forward");
+  assert.deepEqual(current?.recognitionQuestions?.[0]?.noFeedback, {
+    respondentCount: 32,
+    percentage: 22.1,
+  });
+  assert.equal(current?.recognitionQuestions?.[0]?.distribution["4"]?.respondentCount, 40);
+  assert.equal(current?.recognitionQuestions?.[1]?.noFeedback, undefined);
+  assert.equal(current?.recognitionQuestions?.[2]?.noFeedback, undefined);
+
+  const selected = normalizeWeeklyDashboardResponse({
+    meta: { questionModel: "likert", questionSet: "feed_forward" },
+    selectedSegment: { recognitionQuestions },
+    selectedUnvan: { recognitionQuestions },
+  });
+  assert.equal(selected.meta.questionSet, "feed_forward");
+  assert.deepEqual(
+    selected.selectedUnvan?.recognitionQuestions[0]?.noFeedback,
+    selected.selectedSegment.recognitionQuestions[0]?.noFeedback,
+  );
+});

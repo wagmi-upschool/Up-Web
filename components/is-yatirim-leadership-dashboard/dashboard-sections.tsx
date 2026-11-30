@@ -26,6 +26,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { DistributionCard, MiniProgressBar } from "@/components/analytics-dashboard/distribution-card";
 import LottieSpinner from "@/components/global/loader/lottie-spinner";
 import IsYatirimDashboardViewToggle from "@/components/is-yatirim-dashboard-view-toggle";
 import {
@@ -325,27 +326,6 @@ function getUnvanBreakdownOptions(
   response.comparisons.unvanExtremes.forEach(addOption);
 
   return sortIsYatirimUnvanOptions(Array.from(options.values()));
-}
-
-function MiniProgressBar({
-  value,
-  color,
-  minVisible = 0,
-}: {
-  value: number;
-  color: string;
-  minVisible?: number;
-}) {
-  const width = value > 0 ? Math.max(minVisible, clampPercent(value)) : 0;
-
-  return (
-    <div className="h-2.5 overflow-hidden rounded-full bg-[#EFEAE0]">
-      <div
-        className="h-full rounded-full transition-[width] duration-700"
-        style={{ backgroundColor: color, width: `${width}%` }}
-      />
-    </div>
-  );
 }
 
 function EmptyInlineState({ children }: { children: string }) {
@@ -702,61 +682,26 @@ export function MoodDistributionCard({
   );
 
   return (
-    <AnalyticsCard>
-      <AnalyticsSubheading dotColor="#FC7700">
-        DUYGU DAĞILIMI
-      </AnalyticsSubheading>
-      <div className="mb-6 flex flex-col gap-4 rounded-[26px] border border-[#171717]/8 bg-[linear-gradient(180deg,#FFFDF8_0%,#F8F2E7_100%)] p-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-poppins text-xs font-semibold tracking-[0.2em] text-[#171717]/45">
-            {toTurkishUpperCase(snapshotDateLabel)}
-          </p>
-          <p className="mt-2 font-righteous text-5xl leading-none text-[#171717]">
-            {formatScore(latest.averageMoodScore)}
-          </p>
-        </div>
-        <div className="sm:text-right">
-          <p className="font-poppins text-xs font-semibold tracking-[0.2em] text-[#171717]/45">
-            İYİ + HARİKA
-          </p>
-          <p className="mt-2 font-righteous text-4xl leading-none text-[#00A878]">
-            {formatPercent(latest.derived.goodGreatRate)}
-          </p>
-        </div>
-      </div>
-      <div className="space-y-5">
-        {MOOD_ORDER.map((mood) => {
-          const item = latest.moodDistribution[mood];
-          const token = MOOD_TOKENS[mood];
+    <DistributionCard
+      title="DUYGU DAĞILIMI"
+      periodLabel={toTurkishUpperCase(snapshotDateLabel)}
+      averageScore={latest.averageMoodScore}
+      positiveLabel="İYİ + HARİKA"
+      positiveRate={latest.derived.goodGreatRate}
+      rows={MOOD_ORDER.map((mood) => {
+        const item = latest.moodDistribution[mood];
+        const token = MOOD_TOKENS[mood];
 
-          return (
-            <div key={mood}>
-              <div className="mb-2 flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="text-2xl">{item.emoji || token.emoji}</span>
-                  <p className="font-poppins text-sm font-semibold text-[#171717]/84">
-                    {displayTurkishText(item.label || token.label)}
-                  </p>
-                </div>
-                <p className="shrink-0 font-righteous text-3xl leading-none">
-                  {formatPercent(item.percentage)}
-                </p>
-              </div>
-              <MiniProgressBar
-                color={token.color}
-                minVisible={6}
-                value={item.percentage}
-              />
-              <p className="mt-1 font-poppins text-xs font-semibold tracking-[0.16em] text-[#171717]/42">
-                {toTurkishUpperCase(
-                  `${formatCount(item.respondentCount)} yanıt`,
-                )}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </AnalyticsCard>
+        return {
+          id: mood,
+          label: displayTurkishText(item.label || token.label),
+          color: token.color,
+          emoji: item.emoji || token.emoji,
+          percentage: item.percentage,
+          respondentCount: item.respondentCount,
+        };
+      })}
+    />
   );
 }
 
