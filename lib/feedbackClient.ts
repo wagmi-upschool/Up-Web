@@ -223,6 +223,7 @@ export type FeedbackQuestionModule = {
 };
 
 export type QuestionsResponse = {
+  repeatable_self_survey?: boolean;
   feedback_receiver_id: string;
   competency?: FeedbackCompetency;
   questions?: FeedbackQuestion[];

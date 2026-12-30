@@ -95,6 +95,10 @@ const VALUES_OPTION_LABELS = {
   did: "Yaptı",
   didnt: "Yapmadı",
 } as const;
+const meeting2027Ids = new Set([
+  "64302db8-654a-544b-81ff-609d9a8cdbbc",
+  "d75f32c6-b836-5655-b643-91c9af292c45",
+]);
 const yesNoOptionLabels = { did: "Evet", didnt: "Hayır" } as const;
 const akbankMeetingCompetencyId = "4df14b8a-0080-44dc-9029-ce291e16f600";
 const meetingTitleQuestionId = "9fc08857-3d21-4367-b89c-4713b62b7281";
@@ -650,6 +654,8 @@ function QuestionField({
               const value = (questionScaleMin ?? 1) + index;
               const active =
                 currentLikertValue !== null && currentLikertValue >= value;
+              const meetingLabel = question.scale_labels?.display?.startsWith("0 - Toplantım olmadı,")
+                ? getLikertGuideItems(question)[index] : undefined;
               const levelLabel = getLikertLevelLabel(question, value);
 
               return (
@@ -666,9 +672,9 @@ function QuestionField({
                   }
                   className="inline-flex rounded transition-transform duration-150 hover:scale-110 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
                   aria-label={
-                    levelLabel
+                    meetingLabel ?? (levelLabel
                       ? `Puan ${value} - ${levelLabel}`
-                      : `Puan ${value}`
+                      : `Puan ${value}`)
                   }
                   aria-pressed={active}
                 >
@@ -1129,6 +1135,18 @@ function FeedbackPageContent() {
   });
 
   const surveyAnswers = surveyForm.watch("answers");
+  const isMeeting2027 = meeting2027Ids.has(surveyModule.competency?.competency_id ?? "")
+    && surveyQuestions[0]?.scale_max === 5;
+  const noMeeting = isMeeting2027 && surveyAnswers?.[surveyQuestions[0].question_id] === "1";
+  useEffect(() => {
+    if (!noMeeting) return;
+    for (const q of surveyQuestions.slice(1)) {
+      const field = `answers.${q.question_id}` as const;
+      if (surveyForm.getValues(field) !== "") {
+        surveyForm.setValue(field, "", { shouldValidate: true });
+      }
+    }
+  }, [noMeeting, surveyForm, surveyQuestions]);
   const surveyFinalComment = surveyForm.watch("finalComment");
   const valuesAnswers = valuesForm.watch("answers");
   const valuesFinalComment = valuesForm.watch("finalComment");
@@ -1254,8 +1272,15 @@ function FeedbackPageContent() {
 
   const handleIsySuccessCompletion = useCallback(() => {
     setSuccessOverlay(createClosedSuccessOverlay());
+    if (questionsResp?.repeatable_self_survey && successOverlay.module === "survey") {
+      resetAllForms();
+      setModuleSuccess({ survey: false, values: false });
+      setModuleStartTimes({ survey: Date.now(), values: null });
+      setLinkTokenError(null);
+      return;
+    }
     setLinkTokenError({ code: "LINK_USED" });
-  }, []);
+  }, [questionsResp?.repeatable_self_survey, resetAllForms, successOverlay.module]);
 
   const handleSuccessOverlayClose = () => {
     if (isIsy) {
@@ -1383,8 +1408,15 @@ function FeedbackPageContent() {
       return;
     }
 
+    const submittedQuestions = isMeeting2027 && values.answers[surveyQuestions[0].question_id] === "1"
+      ? surveyQuestions.slice(0, 1) : surveyQuestions;
+    if (isMeeting2027 && submittedQuestions.some(q =>
+      !hasAnsweredFeedbackQuestion(q, values.answers[q.question_id]))) {
+      toast.error("Lütfen tüm soruları yanıtlayın.");
+      return;
+    }
     const validationMessage = validateSubmittedModuleAnswers(
-      surveyQuestions,
+      submittedQuestions,
       values.answers,
       answerFreeTextMaxLength,
       isAkbankMeetingSurvey,
@@ -1394,7 +1426,7 @@ function FeedbackPageContent() {
       return;
     }
 
-    const answers = buildFeedbackSubmitAnswers(surveyQuestions, values.answers);
+    const answers = buildFeedbackSubmitAnswers(submittedQuestions, values.answers);
     const payload = buildBasePayload(
       "survey",
       surveyModule.competency.competency_id,
@@ -1474,6 +1506,8 @@ function FeedbackPageContent() {
     !surveyQuestions.length ||
     !surveyForm.formState.isValid ||
     !surveyHasAnsweredQuestion ||
+    (isMeeting2027 && !noMeeting && surveyQuestions.some(q =>
+      !hasAnsweredFeedbackQuestion(q, surveyAnswers?.[q.question_id]))) ||
     (isAkbankMeetingSurvey &&
       surveyQuestions.some(
         (question) =>
@@ -1711,16 +1745,25 @@ function FeedbackPageContent() {
                     className="space-y-4"
                     onSubmit={surveyForm.handleSubmit(handleSurveySubmit)}
                   >
-                    {surveyQuestions.map((question) => (
-                      <QuestionField
-                        key={question.question_id}
-                        form={surveyForm}
-                        module="survey"
-                        question={question}
-                        freeTextMaxLength={answerFreeTextMaxLength}
-                        isAkbankMeetingSurvey={isAkbankMeetingSurvey}
-                      />
-                    ))}
+                    {surveyQuestions.map((question, index) => {
+                      const field = (
+                        <QuestionField
+                          key={question.question_id}
+                          form={surveyForm}
+                          module="survey"
+                          question={question}
+                          freeTextMaxLength={answerFreeTextMaxLength}
+                          isAkbankMeetingSurvey={isAkbankMeetingSurvey}
+                        />
+                      );
+                      if (!isMeeting2027 || index === 0) return field;
+                      return (
+                        <fieldset key={question.question_id} disabled={noMeeting}
+                          className="min-w-0 disabled:opacity-50">
+                          {field}
+                        </fieldset>
+                      );
+                    })}
 
                     {showSurveyGeneralComment ? (
                       <div className="rounded-[14px] border border-gray-200 bg-white px-5 py-4">
@@ -1762,7 +1805,7 @@ function FeedbackPageContent() {
                     >
                       {surveySubmitMutation.isPending
                         ? "Gönderiliyor..."
-                        : getSurveySubmitButtonLabel(isIsy)}
+                        : isMeeting2027 ? "Gönder" : getSurveySubmitButtonLabel(isIsy)}
                     </button>
                   </form>
                 ) : (
