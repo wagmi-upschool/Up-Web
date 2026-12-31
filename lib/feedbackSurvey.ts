@@ -184,7 +184,11 @@ export function validateFeedbackAnswer(
   question: FeedbackQuestion,
   value?: FeedbackAnswerFormValue | null,
   freeTextMaxLength = MAX_FEEDBACK_FREE_TEXT,
+  required = false,
 ) {
+  if (required && !hasAnsweredFeedbackQuestion(question, value)) {
+    return `${question.order}. soru boş bırakılamaz.`;
+  }
   if (isEmptyFeedbackAnswerValue(value)) {
     return true;
   }

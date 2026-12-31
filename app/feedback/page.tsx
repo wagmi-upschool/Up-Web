@@ -99,6 +99,13 @@ const meeting2027Ids = new Set([
   "64302db8-654a-544b-81ff-609d9a8cdbbc",
   "d75f32c6-b836-5655-b643-91c9af292c45",
 ]);
+const requiredAnswerCompetencyIds = new Set([
+  ...Array.from(meeting2027Ids),
+  "f8b676fb-e80e-567b-9306-79325bfe3f5f",
+  "0bf2765d-e233-52ae-82c8-534f74917a56",
+  "709b3f50-3b16-5117-9af9-f2b93a435ab8",
+  "3fea28c3-e6b7-5a11-998f-94e978950146",
+]);
 const yesNoOptionLabels = { did: "Evet", didnt: "Hayır" } as const;
 const akbankMeetingCompetencyId = "4df14b8a-0080-44dc-9029-ce291e16f600";
 const meetingTitleQuestionId = "9fc08857-3d21-4367-b89c-4713b62b7281";
@@ -295,6 +302,7 @@ function validateSubmittedModuleAnswers(
   answers: ModuleFormValues["answers"],
   freeTextMaxLength = MAX_FEEDBACK_FREE_TEXT,
   isAkbankMeetingSurvey = false,
+  requireAllAnswers = false,
 ) {
   for (const question of questions) {
     const rawValue = answers[question.question_id];
@@ -303,6 +311,7 @@ function validateSubmittedModuleAnswers(
       : isEmptyFeedbackAnswerValue(rawValue);
     if (isBlank) {
       if (
+        !requireAllAnswers &&
         FEEDBACK_FEATURE_FLAGS.allowBlankSurveyAnswers &&
         !isRequiredSurveyQuestion(question, isAkbankMeetingSurvey)
       ) {
@@ -316,6 +325,7 @@ function validateSubmittedModuleAnswers(
       question,
       rawValue,
       getFeedbackFreeTextMaxLength(question, freeTextMaxLength),
+      requireAllAnswers,
     );
     if (verdict !== true) {
       return verdict;
@@ -557,12 +567,14 @@ function QuestionField({
   question,
   freeTextMaxLength = MAX_FEEDBACK_FREE_TEXT,
   isAkbankMeetingSurvey = false,
+  required = false,
 }: {
   form: UseFormReturn<ModuleFormValues>;
   module: FeedbackTab;
   question: FeedbackQuestion;
   freeTextMaxLength?: number;
   isAkbankMeetingSurvey?: boolean;
+  required?: boolean;
 }) {
   const isMeetingTitle =
     isAkbankMeetingSurvey && question.question_id === meetingTitleQuestionId;
@@ -643,6 +655,9 @@ function QuestionField({
         {isMeetingTitle
           ? "Hangi toplantıyı değerlendiriyorsun?"
           : question.question_text}
+        {required ? (
+          <span className="ml-1 text-red-600" aria-hidden="true">*</span>
+        ) : null}
       </label>
 
       {question.type === "likert" ? (
@@ -929,16 +944,16 @@ function QuestionField({
         <textarea
           rows={4}
           maxLength={answerMaxLength}
-          aria-required={isMeetingTitle || undefined}
+          aria-required={required || isMeetingTitle || undefined}
           className="mt-3 w-full rounded-[10px] border border-gray-200 bg-white px-3 py-2.5 text-sm text-title-black outline-none transition-colors focus:border-primary"
           placeholder={
-            question.question_id === optionalQuestionId
+            !required && question.question_id === optionalQuestionId
               ? optionalAnswerPlaceholder
               : undefined
           }
           {...form.register(`answers.${question.question_id}`, {
             validate: (value) =>
-              validateFeedbackAnswer(question, value, answerMaxLength),
+              validateFeedbackAnswer(question, value, answerMaxLength, required),
             maxLength: {
               value: answerMaxLength,
               message: `En fazla ${answerMaxLength} karakter.`,
@@ -1134,6 +1149,9 @@ function FeedbackPageContent() {
     receivers: feedbackReceivers,
   });
 
+  const requireAllSurveyAnswers = requiredAnswerCompetencyIds.has(
+    surveyModule.competency?.competency_id ?? "",
+  );
   const surveyAnswers = surveyForm.watch("answers");
   const isMeeting2027 = meeting2027Ids.has(surveyModule.competency?.competency_id ?? "")
     && surveyQuestions[0]?.scale_max === 5;
@@ -1142,9 +1160,7 @@ function FeedbackPageContent() {
     if (!noMeeting) return;
     for (const q of surveyQuestions.slice(1)) {
       const field = `answers.${q.question_id}` as const;
-      if (surveyForm.getValues(field) !== "") {
-        surveyForm.setValue(field, "", { shouldValidate: true });
-      }
+      surveyForm.setValue(field, "", { shouldValidate: true });
     }
   }, [noMeeting, surveyForm, surveyQuestions]);
   const surveyFinalComment = surveyForm.watch("finalComment");
@@ -1420,6 +1436,7 @@ function FeedbackPageContent() {
       values.answers,
       answerFreeTextMaxLength,
       isAkbankMeetingSurvey,
+      requireAllSurveyAnswers,
     );
     if (validationMessage) {
       toast.error(validationMessage);
@@ -1506,7 +1523,7 @@ function FeedbackPageContent() {
     !surveyQuestions.length ||
     !surveyForm.formState.isValid ||
     !surveyHasAnsweredQuestion ||
-    (isMeeting2027 && !noMeeting && surveyQuestions.some(q =>
+    (requireAllSurveyAnswers && !noMeeting && surveyQuestions.some(q =>
       !hasAnsweredFeedbackQuestion(q, surveyAnswers?.[q.question_id]))) ||
     (isAkbankMeetingSurvey &&
       surveyQuestions.some(
@@ -1754,6 +1771,7 @@ function FeedbackPageContent() {
                           question={question}
                           freeTextMaxLength={answerFreeTextMaxLength}
                           isAkbankMeetingSurvey={isAkbankMeetingSurvey}
+                          required={requireAllSurveyAnswers && (!noMeeting || index === 0)}
                         />
                       );
                       if (!isMeeting2027 || index === 0) return field;

@@ -412,3 +412,24 @@ test("sanitizePercentageInput keeps only digits and a single comma", () => {
   assert.equal(sanitizePercentageInput("7a3.5,9"), "735,9");
   assert.equal(sanitizePercentageInput("12,,34"), "12,34");
 });
+
+test("required survey answers reject empty and whitespace-only text", () => {
+  for (const value of [undefined, null, "", "   ", "\n\t"]) {
+    assert.equal(
+      validateFeedbackAnswer(questions[2], value, MAX_PULSE_FREE_TEXT, true),
+      "3. soru boş bırakılamaz.",
+    );
+  }
+  assert.equal(
+    validateFeedbackAnswer(questions[2], "Yanıt", MAX_PULSE_FREE_TEXT, true),
+    true,
+  );
+  assert.equal(
+    validateFeedbackAnswer(questions[0], "", undefined, true),
+    "1. soru boş bırakılamaz.",
+  );
+  assert.equal(
+    validateFeedbackAnswer(questions[6], [], undefined, true),
+    "7. soru boş bırakılamaz.",
+  );
+});
